@@ -49,58 +49,15 @@ function normalizeEnglishForExact(eng) {
 
 function extractKeywords(cleanedQuery) {
   const stopWords = new Set([
-    // common
-    "the",
-    "is",
-    "are",
-    "a",
-    "an",
-    "and",
-    "or",
-    "to",
-    "of",
-    "in",
-    "on",
-    "for",
-    "with",
-    "without",
-    "that",
-    "this",
-    "it",
-    "as",
-    "at",
-    // pronouns/determiners
-    "i",
-    "you",
-    "he",
-    "she",
-    "we",
-    "they",
-    "them",
-    "your",
-    "my",
-    "our",
-    "their",
-    // question words
-    "how",
-    "what",
-    "why",
-    "where",
-    "when",
-    "who",
-    "which",
-    // common translation helpers
-    "please",
-    "thanks",
-    "thank",
-    "hello",
-    "good",
-    "morning",
-    "evening",
-    "night",
-    // duplicates
-    "am",
-    "be"
+    // articles / conjunctions / prepositions
+    "the", "is", "are", "a", "an", "and", "or", "to", "of", "in", "on",
+    "for", "with", "without", "that", "this", "it", "as", "at", "am", "be",
+    // pronouns / determiners
+    "i", "you", "he", "she", "we", "they", "them", "your", "my", "our", "their",
+    // question words — keep searchable in keyword fallback
+    "how", "what", "why", "where", "when", "who", "which"
+    // NOTE: "hello", "good", "morning", "evening", "night", "please", "thank"
+    // are intentionally NOT stop-words — they are common translation targets
   ]);
 
   return cleanedQuery
@@ -148,8 +105,10 @@ export async function getRagContext(query, language) {
 
     console.log(`[RAG] Searching "${cleanedQuery}" in ${formattedLang}...`);
 
+    console.log(`${cleanedQuery} cleaned query`)
+
     // Phrase search
-    const matches = await searchPinecone(cleanedQuery, formattedLang, TOP_K);
+    const matches = await searchPinecone(cleanedQuery, formattedLang, TOP_K); // K-neighbours algo for searching
 
     console.log(`[Pinecone] Found ${matches.length} matches`);
 
@@ -167,7 +126,7 @@ export async function getRagContext(query, language) {
 
     // CRITICAL FIX: Wrong filter -> keep score >= CONFIDENCE_THRESHOLD
     const threshold = CONFIDENCE_THRESHOLD;
-    const goodMatches = matches.filter(m => (m.score ?? 0) >= threshold);
+    const goodMatches = matches.filter(m => (m.score ?? 0) <= 1 - threshold);
 
     console.log(
       `[RAG] Confidence: ${goodMatches.length}/${matches.length} above ${threshold}`
@@ -231,6 +190,7 @@ export async function getRagContext(query, language) {
 
     return {
       context: uniqueContext.join("\n"),
+      exactMatch: exactMatch || null,
     };
   } catch (error) {
     console.error("[RAG] Error fetching context:", error);
